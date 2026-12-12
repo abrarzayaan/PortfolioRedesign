@@ -2,69 +2,117 @@ import './styles/tokens.css';
 import './styles/base.css';
 import './styles/sections.css';
 
-import { ScrollTrigger } from './core/gsap-setup';
-import { initJourneyCursor } from './core/cursor';
-import { initSmoothScroll } from './core/lenis';
-import { initLiquidBackground, initPacketJourney } from './core/packet-journey';
-import { runPacketPreloader } from './core/preloader';
+import gsap from 'gsap';
+import { ScrollTrigger } from 'gsap/ScrollTrigger';
+import Lenis from 'lenis';
 
-import { initNavigation } from './sections/nav';
-import { initHeroAnimations, renderHero } from './sections/hero';
-import { initPositioningAnimations, renderPositioning } from './sections/positioning';
-import { initServicesDeck, renderServices } from './sections/services';
-import { initWorkPosters, renderWork } from './sections/work';
-import { initProofAndRace, renderProof } from './sections/proof';
-import { initPhysicsToolkit, renderToolkit } from './sections/toolkit';
-import { initProcessAndLogs, renderProcessAndLogs } from './sections/process';
-import { initScaleSimulation, renderDirection } from './sections/direction';
-import { initContactAndFooter, renderContactAndFooter } from './sections/contact';
+import { initHeaderInteractions, renderHeader } from './sections/nav';
+import { initHeroMotion, renderHero } from './sections/hero';
+import { initWorkMotion, renderWork } from './sections/work';
+import { initServicesInteractions, renderServices } from './sections/services';
+import { initProcessInteractions, renderProcess } from './sections/process';
+import { initToolkitInteractions, renderToolkit } from './sections/toolkit';
+import { renderExperience } from './sections/experience';
+import { initContactInteractions, renderContact } from './sections/contact';
 
-function mountJourneySections(): void {
-  const wrap = document.getElementById('journey-wrap');
-  if (!wrap) return;
+gsap.registerPlugin(ScrollTrigger);
 
-  wrap.innerHTML = [
-    renderHero(),
-    renderPositioning(),
-    renderServices(),
-    renderWork(),
-    renderProof(),
-    renderToolkit(),
-    renderProcessAndLogs(),
-    renderDirection(),
-    renderContactAndFooter(),
-  ].join('');
+function initSpotlightHover(): void {
+  if (!window.matchMedia('(hover: hover)').matches) return;
+
+  document.querySelectorAll<HTMLElement>('[data-spotlight]').forEach((card) => {
+    card.addEventListener('pointermove', (e) => {
+      const rect = card.getBoundingClientRect();
+      card.style.setProperty('--mx', `${e.clientX - rect.left}px`);
+      card.style.setProperty('--my', `${e.clientY - rect.top}px`);
+    });
+  });
 }
 
-async function bootstrap(): Promise<void> {
-  mountJourneySections();
+function initScrollReveals(reducedMotion: boolean): void {
+  if (reducedMotion) return;
 
-  initSmoothScroll();
-  initJourneyCursor();
+  document.querySelectorAll<HTMLElement>('[data-reveal]').forEach((el) => {
+    if (el.classList.contains('proj-card')) return; // handled by work.ts
+    gsap.from(el, {
+      y: 22,
+      opacity: 0,
+      duration: 0.6,
+      ease: 'power3.out',
+      scrollTrigger: {
+        trigger: el,
+        start: 'top 90%',
+        once: true,
+      },
+    });
+  });
 
-  // Boot fullscreen WebGL liquid stage shader concurrently with Order #001 preloader
-  const liquidReady = initLiquidBackground();
-  await runPacketPreloader();
-  await liquidReady;
-
-  // Initialize section controllers (pinned C-S4 Queue/Worker section initialized before downstream triggers)
-  initHeroAnimations();
-  initPositioningAnimations();
-  initServicesDeck();
-  initWorkPosters();
-  initProofAndRace();
-  void initPhysicsToolkit();
-  initProcessAndLogs();
-  initScaleSimulation();
-  initContactAndFooter();
-
-  // Navigation active-stop observers & Master "Ride the Packet" scroll coordinator
-  initNavigation();
-  initPacketJourney();
-
-  ScrollTrigger.sort();
-  ScrollTrigger.refresh();
+  // Top scroll progress bar
+  const bar = document.getElementById('progress-fill');
+  if (bar) {
+    gsap.to(bar, {
+      scaleX: 1,
+      ease: 'none',
+      scrollTrigger: {
+        trigger: document.body,
+        start: 'top top',
+        end: 'bottom bottom',
+        scrub: 0.15,
+      },
+    });
+  }
 }
 
-void bootstrap();
+function bootstrap(): void {
+  const app = document.getElementById('app');
+  if (!app) return;
 
+  app.innerHTML = `
+    ${renderHeader()}
+    <main id="main-content">
+      ${renderHero()}
+      ${renderWork()}
+      ${renderServices()}
+      ${renderProcess()}
+      ${renderToolkit()}
+      ${renderExperience()}
+      ${renderContact()}
+    </main>
+  `;
+
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  // Lenis smooth scroll synced to GSAP ticker
+  let lenis: Lenis | null = null;
+  if (!reducedMotion) {
+    lenis = new Lenis({
+      duration: 1.05,
+      smoothWheel: true,
+    });
+    lenis.on('scroll', ScrollTrigger.update);
+    gsap.ticker.add((time) => {
+      lenis?.raf(time * 1000);
+    });
+    gsap.ticker.lagSmoothing(0);
+  }
+
+  const scrollToTarget = (selector: string) => {
+    if (lenis) {
+      lenis.scrollTo(selector, { offset: -64 });
+    } else {
+      document.querySelector(selector)?.scrollIntoView({ behavior: 'auto' });
+    }
+  };
+
+  initHeaderInteractions(scrollToTarget);
+  initHeroMotion(reducedMotion);
+  initWorkMotion(reducedMotion);
+  initServicesInteractions(reducedMotion);
+  initProcessInteractions(reducedMotion);
+  initToolkitInteractions();
+  initContactInteractions();
+  initSpotlightHover();
+  initScrollReveals(reducedMotion);
+}
+
+bootstrap();

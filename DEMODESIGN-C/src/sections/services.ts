@@ -1,176 +1,111 @@
-import { SWIPE_CARDS } from '../content/content';
-import { gsap } from '../core/gsap-setup';
-import { journeySound } from '../core/sound';
+import gsap from 'gsap';
+import { AUDIENCE_TABS } from '../content/content';
 
 export function renderServices(): string {
-  const cardsHtml = SWIPE_CARDS.map(
-    (c, idx) => `
-      <article
-        class="deck-card"
-        data-deck-idx="${idx}"
-        aria-label="${c.no}: ${c.problem}"
-        data-cursor="DRAG / FLIP"
-      >
-        <div class="deck-card-top">
-          <span class="deck-no">${c.no}</span>
-          <span class="deck-outcome-badge">${c.badge}</span>
-        </div>
-
-        <h3 class="deck-problem">${c.problem}</h3>
-
-        <div class="deck-columns">
-          <div class="deck-box">
-            <span class="mono-kicker">WHAT I DO AT THIS LAYER</span>
-            <p>${c.action}</p>
-          </div>
-          <div class="deck-box highlight">
-            <span class="mono-kicker">MEASURED / EXPECTED OUTCOME</span>
-            <p>${c.outcome}</p>
-          </div>
-        </div>
-
-        <div class="deck-card-footer">
-          <span>Swipe, drag, or click Flip Card →</span>
-          <strong>ORDER #001 VALIDATED ✔</strong>
-        </div>
-      </article>
-    `
+  const tabsHtml = AUDIENCE_TABS.map(
+    (t, i) => `
+    <button
+      type="button"
+      class="aud-tab ${i === 0 ? 'is-active' : ''}"
+      role="tab"
+      aria-selected="${i === 0 ? 'true' : 'false'}"
+      data-aud-tab="${t.id}"
+    >
+      <span class="aud-tab-num">0${i + 1}</span>
+      <span>${t.label}</span>
+    </button>
+  `
   ).join('');
 
-  const dotsHtml = SWIPE_CARDS.map(
-    (_, idx) => `
-      <button
-        type="button"
-        class="deck-dot ${idx === 0 ? 'is-active' : ''}"
-        data-jump-card="${idx}"
-        aria-label="Jump to problem card ${idx + 1}"
-      >0${idx + 1}</button>
-    `
-  ).join('');
+  const first = AUDIENCE_TABS[0];
 
   return `
-    <section id="services" class="stage-section stage-cobalt" aria-labelledby="api-heading">
+    <section id="who" class="section dark-band" aria-labelledby="who-heading">
       <div class="container">
-        <div class="stop-header-row split">
-          <div>
-            <span class="stop-pill light">STOP 02 // API LAYER — 8 BUSINESS BOTTLENECKS</span>
-            <h2 id="api-heading" class="stage-h2 light">
-              Flip through the problems I eliminate.
-            </h2>
-          </div>
-
-          <div class="deck-controls">
-            <button type="button" id="deck-prev" class="deck-btn" aria-label="Previous problem card">← Prev</button>
-            <button type="button" id="deck-next" class="deck-btn primary" aria-label="Flip to next problem card">Flip Card ↻</button>
-          </div>
+        <div class="section-head" data-reveal>
+          <span class="section-kicker dark">02 / WHO I HELP</span>
+          <h2 id="who-heading" class="section-title dark">
+            Built for teams where <em class="serif-em">downtime &amp; bad data</em> cost money.
+          </h2>
         </div>
 
-        <div class="swipe-deck-stage" id="swipe-deck-stage">
-          ${cardsHtml}
-        </div>
+        <div class="aud-shell" data-reveal>
+          <div class="aud-tabs" role="tablist" aria-label="Target business bottlenecks">
+            ${tabsHtml}
+          </div>
 
-        <div class="deck-dots-bar" role="tablist" aria-label="Problem cards index">
-          ${dotsHtml}
+          <div class="aud-panel" id="aud-panel" role="tabpanel">
+            <div class="aud-panel-left">
+              <span class="aud-who" id="aud-who">${first.who}</span>
+              <div class="aud-block">
+                <span class="aud-label">THE BOTTLENECK</span>
+                <p id="aud-bottleneck">${first.bottleneck}</p>
+              </div>
+              <div class="aud-block">
+                <span class="aud-label">HOW I SOLVE IT</span>
+                <p id="aud-solution">${first.solution}</p>
+              </div>
+            </div>
+
+            <div class="aud-panel-right">
+              <span class="aud-label">VERIFIED PROOF</span>
+              <strong class="aud-proof-metric" id="aud-metric">${first.proofMetric}</strong>
+              <p class="aud-proof-context" id="aud-context">${first.proofContext}</p>
+            </div>
+          </div>
+
+          <div class="aud-boundary">
+            <span>Not a fit for:</span> pure frontend-only visual sites or “ship fast, ignore data integrity” shortcuts.
+          </div>
         </div>
       </div>
     </section>
   `;
 }
 
-export function initServicesDeck(): void {
-  const stage = document.getElementById('swipe-deck-stage');
-  const cards = Array.from(document.querySelectorAll<HTMLElement>('.deck-card'));
-  const dots = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-jump-card]'));
-  const prevBtn = document.getElementById('deck-prev');
-  const nextBtn = document.getElementById('deck-next');
+export function initServicesInteractions(reducedMotion: boolean): void {
+  const tabs = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-aud-tab]'));
+  const panel = document.getElementById('aud-panel');
+  const whoEl = document.getElementById('aud-who');
+  const bottleEl = document.getElementById('aud-bottleneck');
+  const solEl = document.getElementById('aud-solution');
+  const metricEl = document.getElementById('aud-metric');
+  const ctxEl = document.getElementById('aud-context');
 
-  if (!stage || cards.length === 0) return;
+  tabs.forEach((tab) => {
+    tab.addEventListener('click', () => {
+      const id = tab.dataset.audTab;
+      const item = AUDIENCE_TABS.find((t) => t.id === id);
+      if (!item || tab.classList.contains('is-active')) return;
 
-  let activeIndex = 0;
-  const total = cards.length;
+      tabs.forEach((b) => {
+        const active = b === tab;
+        b.classList.toggle('is-active', active);
+        b.setAttribute('aria-selected', String(active));
+      });
 
-  const layoutDeck = (animate = true) => {
-    cards.forEach((card, i) => {
-      const rel = (i - activeIndex + total) % total;
-      const visibleStack = rel <= 3;
-
-      const props = {
-        x: 0,
-        y: visibleStack ? rel * 14 : 48,
-        scale: visibleStack ? 1 - rel * 0.045 : 0.84,
-        rotation: rel === 0 ? 0 : (rel % 2 === 0 ? 1 : -1) * rel * 1.3,
-        opacity: rel === 0 ? 1 : visibleStack ? 1 - rel * 0.22 : 0,
-        zIndex: total - rel,
-        pointerEvents: rel === 0 ? 'auto' : 'none',
+      const updateDom = () => {
+        if (whoEl) whoEl.textContent = item.who;
+        if (bottleEl) bottleEl.textContent = item.bottleneck;
+        if (solEl) solEl.textContent = item.solution;
+        if (metricEl) metricEl.textContent = item.proofMetric;
+        if (ctxEl) ctxEl.textContent = item.proofContext;
       };
 
-      if (animate) {
-        gsap.to(card, {
-          ...props,
-          duration: 0.48,
-          ease: 'expo.out',
-        });
+      if (reducedMotion || !panel) {
+        updateDom();
       } else {
-        gsap.set(card, props);
+        gsap.to(panel, {
+          opacity: 0,
+          y: 8,
+          duration: 0.16,
+          ease: 'power2.in',
+          onComplete: () => {
+            updateDom();
+            gsap.fromTo(panel, { opacity: 0, y: 8 }, { opacity: 1, y: 0, duration: 0.28, ease: 'power2.out' });
+          },
+        });
       }
     });
-
-    dots.forEach((d, idx) => d.classList.toggle('is-active', idx === activeIndex));
-
-    const badge = cards[activeIndex].querySelector('.deck-outcome-badge');
-    if (badge && animate) {
-      gsap.fromTo(badge, { scale: 0.78 }, { scale: 1, duration: 0.55, ease: 'elastic.out(1.2, 0.5)' });
-    }
-  };
-
-  layoutDeck(false);
-
-  const stepCard = (delta: number) => {
-    journeySound.pop(delta > 0 ? 640 : 480);
-    activeIndex = (activeIndex + delta + total) % total;
-    layoutDeck(true);
-  };
-
-  nextBtn?.addEventListener('click', () => stepCard(1));
-  prevBtn?.addEventListener('click', () => stepCard(-1));
-
-  dots.forEach((dot) => {
-    dot.addEventListener('click', () => {
-      const idx = Number(dot.getAttribute('data-jump-card') || '0');
-      journeySound.pop();
-      activeIndex = idx;
-      layoutDeck(true);
-    });
-  });
-
-  // Pointer drag / touch swipe on top card
-  let startX = 0;
-  let dragging = false;
-
-  stage.addEventListener('pointerdown', (e) => {
-    if ((e.target as HTMLElement).closest('button')) return;
-    dragging = true;
-    startX = e.clientX;
-  });
-
-  window.addEventListener('pointermove', (e) => {
-    if (!dragging) return;
-    const dx = e.clientX - startX;
-    gsap.set(cards[activeIndex], { x: dx * 0.65, rotation: dx * 0.04 });
-  });
-
-  window.addEventListener('pointerup', (e) => {
-    if (!dragging) return;
-    dragging = false;
-    const dx = e.clientX - startX;
-    if (Math.abs(dx) > 55) {
-      stepCard(dx < 0 ? 1 : -1);
-    } else if (Math.abs(dx) < 6) {
-      // Single click on card flips to next
-      stepCard(1);
-    } else {
-      layoutDeck(true);
-    }
   });
 }
-
